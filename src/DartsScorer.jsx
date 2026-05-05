@@ -53,6 +53,52 @@ const FONT_LINK = 'https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;
 const fDisp = { fontFamily: "'Oswald', sans-serif" };
 const fBody = { fontFamily: "'Outfit', system-ui, sans-serif" };
 
+// ===== ZJEDNODUŠENÉ ZAKONČENÍ =====
+// Pro 'simple' mód: lze zakončit jakoukoliv šipkou (single, double, triple, bull).
+// Bust nastává jen při přestřelení pod 0.
+function simpleDartFinish(score) {
+  // Vrací label šipky, která sama o sobě skóruje přesně `score`, nebo null.
+  if (score >= 1 && score <= 20) return `S${score}`;
+  if (score === 25) return '25';
+  if (score === 50) return 'BULL';
+  if (score % 2 === 0 && score >= 2 && score <= 40) return `D${score / 2}`;
+  if (score % 3 === 0 && score >= 3 && score <= 60) return `T${score / 3}`;
+  return null;
+}
+
+function simpleCheckout(score, dartsLeft) {
+  if (score < 1 || dartsLeft < 1) return null;
+  // 1-šipkové zakončení
+  const f1 = simpleDartFinish(score);
+  if (f1) return [f1];
+  if (dartsLeft < 2) return null;
+  // 2-šipkové: zkoušíme různé setup šipky + jedno-šipkový dohoz
+  const setups = [
+    ['T20', 60], ['T19', 57], ['T18', 54], ['T17', 51], ['T16', 48], ['T15', 45],
+    ['BULL', 50],
+    ['S20', 20], ['S19', 19], ['S18', 18], ['S17', 17],
+    ['D20', 40], ['D19', 38], ['D18', 36], ['D16', 32],
+    ['25', 25],
+  ];
+  for (const [label, value] of setups) {
+    if (score - value >= 1) {
+      const fin = simpleDartFinish(score - value);
+      if (fin) return [label, fin];
+    }
+  }
+  if (dartsLeft < 3) return null;
+  // 3-šipkové: T20 (nebo BULL) + 2-šipkové dohození
+  if (score > 60) {
+    const rest = simpleCheckout(score - 60, 2);
+    if (rest) return ['T20', ...rest];
+  }
+  if (score > 50) {
+    const rest = simpleCheckout(score - 50, 2);
+    if (rest) return ['BULL', ...rest];
+  }
+  return null;
+}
+
 export default function DartsScorer() {
   useEffect(() => {
     if (document.querySelector(`link[href="${FONT_LINK}"]`)) return;
@@ -63,6 +109,7 @@ export default function DartsScorer() {
   }, []);
 
   const [phase, setPhase] = useState('setup'); // setup | game | win
+  const [gameMode, setGameMode] = useState('classic'); // 'classic' | 'simple'
   const [playerNames, setPlayerNames] = useState(['', '']);
   const [players, setPlayers] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -76,9 +123,14 @@ export default function DartsScorer() {
   const turnSum = turn.reduce((s, d) => s + d.points, 0);
   const projected = player ? player.score - turnSum : 0;
   const dartsLeft = 3 - turn.length;
-  const checkout = projected > 0 && projected <= 170 && CHECKOUTS[projected] && CHECKOUTS[projected].length <= dartsLeft
-    ? CHECKOUTS[projected]
-    : null;
+  let checkout = null;
+  if (projected > 0) {
+    if (gameMode === 'simple') {
+      checkout = simpleCheckout(projected, dartsLeft);
+    } else if (projected <= 170 && CHECKOUTS[projected] && CHECKOUTS[projected].length <= dartsLeft) {
+      checkout = CHECKOUTS[projected];
+    }
+  }
 
   // ===== SETUP =====
   function updateName(i, val) {
@@ -118,8 +170,11 @@ export default function DartsScorer() {
     setFlash(dart.label);
     setTimeout(() => setFlash(null), 400);
 
-    // VÍTĚZSTVÍ: skóre = 0 a poslední šipka byla double (vč. bullseye)
-    if (newScore === 0 && dart.multiplier === 'D') {
+    // VÍTĚZSTVÍ: skóre = 0
+    // Klasická: poslední šipka musí být double (i bullseye, ten je D25)
+    // Jednoduchá: jakákoliv poslední šipka stačí
+    const isWin = newScore === 0 && (gameMode === 'simple' || dart.multiplier === 'D');
+    if (isWin) {
       setTimeout(() => {
         setPlayers(prev => prev.map((p, i) =>
           i === currentIdx
@@ -132,8 +187,13 @@ export default function DartsScorer() {
       return;
     }
 
-    // BUST: < 0, nebo = 1, nebo = 0 ale ne na double
-    if (newScore < 0 || newScore === 1 || newScore === 0) {
+    // BUST
+    // Klasická: < 0, nebo = 1, nebo = 0 ale ne na double
+    // Jednoduchá: jen < 0
+    const isBust = gameMode === 'simple'
+      ? newScore < 0
+      : (newScore < 0 || newScore === 1 || newScore === 0);
+    if (isBust) {
       setBust(true);
       setTimeout(() => commitTurn(newTurn, true), 1800);
       return;
@@ -212,7 +272,26 @@ export default function DartsScorer() {
     setFlash('180!');
     setTimeout(() => setFlash(null), 700);
     const newScore = player.score - 180;
-    if (newScore < 2) {
+
+    // V jednoduchém módu: 180 přesně = výhra
+    if (newScore === 0 && gameMode === 'simple') {
+      setTimeout(() => {
+        setPlayers(prev => prev.map((p, i) =>
+          i === currentIdx
+            ? { ...p, score: 0, turns: [...p.turns, { darts: newTurn, total: p.score, bust: false }] }
+            : p
+        ));
+        setWinner({ name: player.name, finalTurn: newTurn });
+        setPhase('win');
+      }, 700);
+      return;
+    }
+
+    // Bust:
+    // Klasická: < 2 (tedy 0 nebo 1) — 0 protože poslední T20 není double, 1 protože nelze zakončit
+    // Jednoduchá: < 0 (180 nikdy není bust v simple, max je přesně 180)
+    const isBust = gameMode === 'simple' ? newScore < 0 : newScore < 2;
+    if (isBust) {
       setBust(true);
       setTimeout(() => commitTurn(newTurn, true), 1800);
     } else {
@@ -254,9 +333,40 @@ export default function DartsScorer() {
               <span className="text-stone-100"> šipky</span>
             </h1>
           </div>
-          <p className="text-stone-400 text-sm mb-10 tracking-wide uppercase" style={{ letterSpacing: '0.15em' }}>
+          <p className="text-stone-400 text-sm mb-8 tracking-wide uppercase" style={{ letterSpacing: '0.15em' }}>
             Rychlé počítání skóre
           </p>
+
+          {/* Výběr módu */}
+          <div className="w-full mb-6">
+            <div className="text-stone-400 text-xs uppercase tracking-widest mb-2 px-1" style={{ letterSpacing: '0.2em' }}>
+              Mód hry
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setGameMode('classic')}
+                className={`py-3 px-3 rounded-xl border-2 text-left transition-all ${
+                  gameMode === 'classic'
+                    ? 'bg-amber-400/15 border-amber-400 text-amber-300'
+                    : 'bg-stone-900 border-stone-800 text-stone-400 active:border-stone-700'
+                }`}
+              >
+                <div className="text-base font-bold uppercase tracking-wider" style={fDisp}>Klasická</div>
+                <div className="text-[10px] opacity-70 leading-tight mt-0.5">Zakončit jen na double nebo bullseye</div>
+              </button>
+              <button
+                onClick={() => setGameMode('simple')}
+                className={`py-3 px-3 rounded-xl border-2 text-left transition-all ${
+                  gameMode === 'simple'
+                    ? 'bg-amber-400/15 border-amber-400 text-amber-300'
+                    : 'bg-stone-900 border-stone-800 text-stone-400 active:border-stone-700'
+                }`}
+              >
+                <div className="text-base font-bold uppercase tracking-wider" style={fDisp}>Jednoduchá</div>
+                <div className="text-[10px] opacity-70 leading-tight mt-0.5">Zakončit jakoukoliv šipkou</div>
+              </button>
+            </div>
+          </div>
 
           <div className="w-full space-y-3 mb-6">
             <div className="text-stone-400 text-xs uppercase tracking-widest mb-2 px-1" style={{ letterSpacing: '0.2em' }}>
@@ -310,8 +420,9 @@ export default function DartsScorer() {
           </button>
 
           <p className="text-stone-600 text-xs mt-6 text-center leading-relaxed">
-            Klasická 501 s double-out. Hráč začíná na 501 a musí přesně sejít na 0,<br />
-            přičemž poslední šipka musí trefit double nebo bullseye.
+            {gameMode === 'classic'
+              ? <>Hráč začíná na 501 a musí přesně sejít na 0,<br />poslední šipka musí být double nebo bullseye.</>
+              : <>Hráč začíná na 501 a musí přesně sejít na 0<br />jakoukoliv šipkou. Bust jen při přestřelení.</>}
           </p>
         </div>
       </div>
@@ -372,6 +483,9 @@ export default function DartsScorer() {
         <div className="flex items-center gap-1.5">
           <Target className="w-4 h-4 text-amber-400" strokeWidth={2.5} />
           <span className="text-amber-400 text-sm font-bold tracking-widest" style={fDisp}>501</span>
+          {gameMode === 'simple' && (
+            <span className="text-stone-500 text-[10px] uppercase tracking-widest ml-1">easy</span>
+          )}
         </div>
         <button
           onClick={undo}
