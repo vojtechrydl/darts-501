@@ -75,8 +75,9 @@ export default function DartsScorer() {
   const player = players[currentIdx];
   const turnSum = turn.reduce((s, d) => s + d.points, 0);
   const projected = player ? player.score - turnSum : 0;
-  const checkout = projected > 0 && projected <= 170 && CHECKOUTS[projected]
-    ? CHECKOUTS[projected].slice(turn.length)
+  const dartsLeft = 3 - turn.length;
+  const checkout = projected > 0 && projected <= 170 && CHECKOUTS[projected] && CHECKOUTS[projected].length <= dartsLeft
+    ? CHECKOUTS[projected]
     : null;
 
   // ===== SETUP =====
