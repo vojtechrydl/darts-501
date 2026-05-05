@@ -146,27 +146,27 @@ export default function DartsScorer() {
     // BUST: < 0, nebo = 1, nebo = 0 ale ne na double
     if (newScore < 0 || newScore === 1 || newScore === 0) {
       setBust(true);
-      setTimeout(() => commitTurn(true), 1800);
+      setTimeout(() => commitTurn(newTurn, true), 1800);
       return;
     }
 
     // Auto-advance po 3 šipkách
     if (newTurn.length === 3) {
-      setTimeout(() => commitTurn(false), 700);
+      setTimeout(() => commitTurn(newTurn, false), 700);
     }
   }
 
-  function commitTurn(isBust) {
-    const total = isBust ? 0 : turn.reduce((s, d) => s + d.points, 0);
+  function commitTurn(turnToCommit, isBust) {
+    const total = isBust ? 0 : turnToCommit.reduce((s, d) => s + d.points, 0);
     setPlayers(prev => prev.map((p, i) =>
       i === currentIdx
-        ? { ...p, score: p.score - total, turns: [...p.turns, { darts: turn, total, bust: isBust }] }
+        ? { ...p, score: p.score - total, turns: [...p.turns, { darts: turnToCommit, total, bust: isBust }] }
         : p
     ));
     setTurn([]);
     setMult('S');
     setBust(false);
-    setCurrentIdx((currentIdx + 1) % players.length);
+    setCurrentIdx(prev => (prev + 1) % players.length);
   }
 
   function undo() {
@@ -203,9 +203,9 @@ export default function DartsScorer() {
     const newScore = player.score - 180;
     if (newScore < 2) {
       setBust(true);
-      setTimeout(() => commitTurn(true), 1800);
+      setTimeout(() => commitTurn(newTurn, true), 1800);
     } else {
-      setTimeout(() => commitTurn(false), 1000);
+      setTimeout(() => commitTurn(newTurn, false), 1000);
     }
   }
 
