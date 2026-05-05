@@ -105,37 +105,25 @@ export default function DartsScorer() {
   }
 
   // ===== GAME LOGIC =====
-  function addDart(number) {
+  // Sdílená logika pro přidání šipky (jakékoliv) — řeší výhru, bust, auto-advance.
+  function appendDart(dart) {
     if (bust || turn.length >= 3 || !player) return;
 
-    let m = mult;
-    // Bull (25) má jen single (25) a double (50). Triple bull neexistuje.
-    if (number === 25 && m === 'T') m = 'D';
-    if (number === 0) m = 'S';
-
-    const points = number * (m === 'T' ? 3 : m === 'D' ? 2 : 1);
-    const label = number === 0
-      ? 'MIMO'
-      : number === 25
-        ? (m === 'D' ? 'BULL' : '25')
-        : `${m}${number}`;
-
-    const dart = { number, multiplier: m, points, label };
     const newTurn = [...turn, dart];
     const newScore = player.score - newTurn.reduce((s, d) => s + d.points, 0);
 
     setTurn(newTurn);
     setMult('S');
-    setFlash(label);
+    setFlash(dart.label);
     setTimeout(() => setFlash(null), 400);
 
-    // VÍTĚZSTVÍ: skóre = 0 a poslední šipka byla double
-    if (newScore === 0 && m === 'D') {
+    // VÍTĚZSTVÍ: skóre = 0 a poslední šipka byla double (vč. bullseye)
+    if (newScore === 0 && dart.multiplier === 'D') {
       setTimeout(() => {
-        const finalScore = 0;
-        const finalTurns = [...player.turns, { darts: newTurn, total: player.score, bust: false }];
         setPlayers(prev => prev.map((p, i) =>
-          i === currentIdx ? { ...p, score: finalScore, turns: finalTurns } : p
+          i === currentIdx
+            ? { ...p, score: 0, turns: [...p.turns, { darts: newTurn, total: p.score, bust: false }] }
+            : p
         ));
         setWinner({ name: player.name, finalTurn: newTurn });
         setPhase('win');
@@ -154,6 +142,28 @@ export default function DartsScorer() {
     if (newTurn.length === 3) {
       setTimeout(() => commitTurn(newTurn, false), 700);
     }
+  }
+
+  function addDart(number) {
+    if (bust || turn.length >= 3 || !player) return;
+
+    let m = mult;
+    // Bull (25) má jen single (25) a double (50). Triple bull neexistuje.
+    if (number === 25 && m === 'T') m = 'D';
+    if (number === 0) m = 'S';
+
+    const points = number * (m === 'T' ? 3 : m === 'D' ? 2 : 1);
+    const label = number === 0
+      ? 'MIMO'
+      : number === 25
+        ? (m === 'D' ? 'BULL' : '25')
+        : `${m}${number}`;
+
+    appendDart({ number, multiplier: m, points, label });
+  }
+
+  function addBullseye() {
+    appendDart({ number: 25, multiplier: 'D', points: 50, label: 'BULL' });
   }
 
   function commitTurn(turnToCommit, isBust) {
@@ -347,7 +357,6 @@ export default function DartsScorer() {
 
   // ===== GAME PHASE =====
   const slots = [0, 1, 2].map(i => turn[i] || null);
-  const otherPlayers = players.filter((_, i) => i !== currentIdx);
 
   return (
     <div className="min-h-screen w-full bg-stone-950 text-stone-100 flex flex-col select-none" style={fBody}>
@@ -439,15 +448,36 @@ export default function DartsScorer() {
           </div>
         )}
 
-        {/* Other players (compact) */}
-        {otherPlayers.length > 0 && (
-          <div className="flex gap-2 mt-2 overflow-x-auto pb-1 -mx-5 px-5">
-            {otherPlayers.map(p => (
-              <div key={p.name} className="flex-shrink-0 px-3 py-1.5 bg-stone-900/60 border border-stone-800 rounded-lg flex items-center gap-2">
-                <span className="text-stone-400 text-xs truncate max-w-[80px]">{p.name}</span>
-                <span className="text-stone-200 text-sm font-bold" style={fDisp}>{p.score}</span>
-              </div>
-            ))}
+        {/* Scoreboard — všichni hráči */}
+        {players.length > 1 && (
+          <div className="flex gap-1.5 mt-2 overflow-x-auto pb-1 -mx-5 px-5">
+            {players.map((p, i) => {
+              const isActive = i === currentIdx;
+              const isClose = p.score <= 170 && p.score > 1;
+              return (
+                <div
+                  key={i}
+                  className={`flex-1 min-w-[68px] flex-shrink-0 px-2 py-1.5 rounded-lg border transition-all ${
+                    isActive
+                      ? 'bg-amber-400/15 border-amber-400/60'
+                      : isClose
+                        ? 'bg-stone-900/80 border-amber-400/20'
+                        : 'bg-stone-900/60 border-stone-800'
+                  }`}
+                >
+                  <div className={`text-[10px] uppercase tracking-widest truncate leading-tight ${
+                    isActive ? 'text-amber-300' : 'text-stone-400'
+                  }`}>
+                    {isActive && '▸ '}{p.name}
+                  </div>
+                  <div className={`text-xl font-bold leading-tight ${
+                    isActive ? 'text-amber-300' : isClose ? 'text-stone-100' : 'text-stone-300'
+                  }`} style={fDisp}>
+                    {p.score}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -482,27 +512,43 @@ export default function DartsScorer() {
           </div>
         ))}
 
-        {/* Bottom row: Bull, Miss, 180 */}
+        {/* Bottom row: Bull(25)/BE(50), Mimo, 180 */}
         <div className="flex gap-1.5 flex-1">
-          <button
-            disabled={bust || turn.length >= 3}
-            onClick={() => addDart(25)}
-            className={`flex-1 rounded-lg border transition-all ${
-              bust || turn.length >= 3
-                ? 'bg-stone-900/50 text-stone-700 border-stone-800'
-                : mult === 'D'
-                  ? 'bg-red-500/10 border-red-500/40 text-red-300 active:bg-red-500/30 active:scale-95'
-                  : 'bg-stone-900 border-stone-800 text-stone-100 active:bg-stone-800 active:scale-95'
-            }`}
-            style={fDisp}
-          >
-            <span className="text-xl font-bold tracking-wider">
-              {mult === 'D' ? 'BULL' : '25'}
-            </span>
-            <div className="text-[9px] uppercase tracking-widest opacity-60 mt-0.5">
-              {mult === 'D' ? '50' : 'Bull'}
-            </div>
-          </button>
+          {/* Bull tile split: 25 (2/3) + 50 bullseye (1/3) */}
+          <div className="flex-1 flex gap-1">
+            <button
+              disabled={bust || turn.length >= 3}
+              onClick={() => addDart(25)}
+              className={`flex-[2] rounded-lg border transition-all ${
+                bust || turn.length >= 3
+                  ? 'bg-stone-900/50 text-stone-700 border-stone-800'
+                  : mult === 'D'
+                    ? 'bg-red-500/10 border-red-500/40 text-red-300 active:bg-red-500/30 active:scale-95'
+                    : 'bg-stone-900 border-stone-800 text-stone-100 active:bg-stone-800 active:scale-95'
+              }`}
+              style={fDisp}
+            >
+              <span className="text-xl font-bold tracking-wider">
+                {mult === 'D' ? 'BULL' : '25'}
+              </span>
+              <div className="text-[9px] uppercase tracking-widest opacity-60 mt-0.5">
+                {mult === 'D' ? '50' : 'Bull'}
+              </div>
+            </button>
+            <button
+              disabled={bust || turn.length >= 3}
+              onClick={addBullseye}
+              className={`flex-1 rounded-lg border transition-all ${
+                bust || turn.length >= 3
+                  ? 'bg-stone-900/50 text-stone-700 border-stone-800'
+                  : 'bg-red-500/15 border-red-500/50 text-red-300 active:bg-red-500/40 active:scale-95'
+              }`}
+              style={fDisp}
+            >
+              <span className="text-xl font-bold tracking-wider">50</span>
+              <div className="text-[9px] uppercase tracking-widest opacity-70 mt-0.5">BE</div>
+            </button>
+          </div>
 
           <button
             disabled={bust || turn.length >= 3}
