@@ -473,7 +473,10 @@ export default function DartsScorer() {
   return (
     <div className="min-h-screen w-full bg-stone-950 text-stone-100 flex flex-col select-none" style={fBody}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-stone-900">
+      <div
+        className="flex items-center justify-between px-4 pb-2 border-b border-stone-900"
+        style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+      >
         <button
           onClick={newGame}
           className="text-stone-500 active:text-stone-300 text-xs uppercase tracking-widest px-2 py-1"
@@ -497,14 +500,45 @@ export default function DartsScorer() {
       </div>
 
       {/* Score area */}
-      <div className="px-5 pt-4 pb-3">
-        <div className="flex items-baseline justify-between mb-1">
-          <h2 className="text-2xl text-stone-100 truncate pr-3" style={{ ...fDisp, fontWeight: 600, letterSpacing: '0.02em' }}>
-            {player.name.toUpperCase()}
-          </h2>
-          <span className="text-stone-500 text-xs uppercase tracking-widest whitespace-nowrap">
-            avg {avgFor(player)}
-          </span>
+      <div className="px-3 pt-3 pb-2">
+        {/* Sjednocený scoreboard — aktivní hráč velký + avg, ostatní jako chipy */}
+        <div className="flex gap-1.5 mb-3 overflow-x-auto -mx-3 px-3 pb-0.5">
+          {players.map((p, i) => {
+            const isActive = i === currentIdx;
+            if (isActive) {
+              return (
+                <div
+                  key={i}
+                  className="flex-grow min-w-0 px-3 py-1.5 bg-amber-400/10 border-2 border-amber-400/60 rounded-xl"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <span className="text-amber-300 text-base uppercase tracking-widest truncate" style={{ ...fDisp, fontWeight: 600 }}>
+                      ▸ {p.name}
+                    </span>
+                    <span className="text-stone-400 text-[10px] uppercase tracking-widest whitespace-nowrap">
+                      avg {avgFor(p)}
+                    </span>
+                  </div>
+                  <div className="text-amber-300 text-2xl font-bold leading-none" style={fDisp}>
+                    {p.score}
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={i}
+                className="flex-shrink-0 px-2.5 py-1.5 bg-stone-900/70 border border-stone-800 rounded-xl"
+              >
+                <div className="text-stone-400 text-[10px] uppercase tracking-widest truncate leading-tight max-w-[80px]">
+                  {p.name}
+                </div>
+                <div className="text-stone-300 text-lg font-bold leading-tight" style={fDisp}>
+                  {p.score}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Big score display */}
@@ -562,39 +596,6 @@ export default function DartsScorer() {
             </span>
           </div>
         )}
-
-        {/* Scoreboard — všichni hráči */}
-        {players.length > 1 && (
-          <div className="flex gap-1.5 mt-2 overflow-x-auto pb-1 -mx-5 px-5">
-            {players.map((p, i) => {
-              const isActive = i === currentIdx;
-              const isClose = p.score <= 170 && p.score > 1;
-              return (
-                <div
-                  key={i}
-                  className={`flex-1 min-w-[68px] flex-shrink-0 px-2 py-1.5 rounded-lg border transition-all ${
-                    isActive
-                      ? 'bg-amber-400/15 border-amber-400/60'
-                      : isClose
-                        ? 'bg-stone-900/80 border-amber-400/20'
-                        : 'bg-stone-900/60 border-stone-800'
-                  }`}
-                >
-                  <div className={`text-[10px] uppercase tracking-widest truncate leading-tight ${
-                    isActive ? 'text-amber-300' : 'text-stone-400'
-                  }`}>
-                    {isActive && '▸ '}{p.name}
-                  </div>
-                  <div className={`text-xl font-bold leading-tight ${
-                    isActive ? 'text-amber-300' : isClose ? 'text-stone-100' : 'text-stone-300'
-                  }`} style={fDisp}>
-                    {p.score}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* Number grid */}
@@ -638,7 +639,7 @@ export default function DartsScorer() {
                 bust || turn.length >= 3
                   ? 'bg-stone-900/50 text-stone-700 border-stone-800'
                   : mult === 'D'
-                    ? 'bg-red-500/10 border-red-500/40 text-red-300 active:bg-red-500/30 active:scale-95'
+                    ? 'bg-stone-900 border-red-500/40 text-red-300 active:bg-stone-800 active:scale-95'
                     : 'bg-stone-900 border-stone-800 text-stone-100 active:bg-stone-800 active:scale-95'
               }`}
               style={fDisp}
@@ -653,10 +654,10 @@ export default function DartsScorer() {
             <button
               disabled={bust || turn.length >= 3}
               onClick={addBullseye}
-              className={`flex-1 rounded-lg border transition-all ${
+              className={`flex-1 rounded-lg border border-stone-800 transition-all ${
                 bust || turn.length >= 3
-                  ? 'bg-stone-900/50 text-stone-700 border-stone-800'
-                  : 'bg-red-500/15 border-red-500/50 text-red-300 active:bg-red-500/40 active:scale-95'
+                  ? 'bg-stone-900/50 text-stone-700'
+                  : 'bg-stone-900 text-red-300 active:bg-stone-800 active:scale-95'
               }`}
               style={fDisp}
             >
@@ -682,10 +683,10 @@ export default function DartsScorer() {
           <button
             disabled={bust || turn.length > 0 || !player || player.score < 180}
             onClick={press180}
-            className={`flex-1 rounded-lg border-2 transition-all ${
+            className={`flex-1 rounded-lg border transition-all ${
               bust || turn.length > 0 || !player || player.score < 180
                 ? 'bg-stone-900/50 text-stone-700 border-stone-800'
-                : 'bg-amber-400/10 border-amber-400/60 text-amber-300 active:bg-amber-400 active:text-stone-950 active:scale-95'
+                : 'bg-stone-900 border-stone-800 text-amber-300 active:bg-stone-800 active:scale-95'
             }`}
             style={fDisp}
           >
@@ -696,7 +697,10 @@ export default function DartsScorer() {
       </div>
 
       {/* Multiplier toggle */}
-      <div className="px-3 pb-4 pt-1">
+      <div
+        className="px-3 pt-1"
+        style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      >
         <div className="grid grid-cols-3 gap-1.5">
           {[
             { key: 'S', label: 'Single', sub: '×1' },
