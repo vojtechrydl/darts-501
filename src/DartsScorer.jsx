@@ -110,6 +110,7 @@ export default function DartsScorer() {
 
   const [phase, setPhase] = useState('setup'); // setup | game | win
   const [gameMode, setGameMode] = useState('classic'); // 'classic' | 'simple'
+  const [startScore, setStartScore] = useState(501); // 501 | 301 | 181
   const [playerNames, setPlayerNames] = useState(['', '']);
   const [players, setPlayers] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -148,7 +149,7 @@ export default function DartsScorer() {
   }
   function startGame() {
     const names = playerNames.map((n, i) => n.trim() || `Hráč ${i + 1}`);
-    setPlayers(names.map(name => ({ name, score: 501, turns: [] })));
+    setPlayers(names.map(name => ({ name, score: startScore, turns: [] })));
     setCurrentIdx(0);
     setTurn([]);
     setMult('S');
@@ -337,6 +338,29 @@ export default function DartsScorer() {
             Rychlé počítání skóre
           </p>
 
+          {/* Výběr startovací hodnoty */}
+          <div className="w-full mb-4">
+            <div className="text-stone-400 text-xs uppercase tracking-widest mb-2 px-1" style={{ letterSpacing: '0.2em' }}>
+              Hra
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[501, 301, 181].map(val => (
+                <button
+                  key={val}
+                  onClick={() => setStartScore(val)}
+                  className={`py-3 rounded-xl border-2 transition-all ${
+                    startScore === val
+                      ? 'bg-amber-400/15 border-amber-400 text-amber-300'
+                      : 'bg-stone-900 border-stone-800 text-stone-400 active:border-stone-700'
+                  }`}
+                  style={fDisp}
+                >
+                  <div className="text-2xl font-bold tracking-wider">{val}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Výběr módu */}
           <div className="w-full mb-6">
             <div className="text-stone-400 text-xs uppercase tracking-widest mb-2 px-1" style={{ letterSpacing: '0.2em' }}>
@@ -421,8 +445,8 @@ export default function DartsScorer() {
 
           <p className="text-stone-600 text-xs mt-6 text-center leading-relaxed">
             {gameMode === 'classic'
-              ? <>Hráč začíná na 501 a musí přesně sejít na 0,<br />poslední šipka musí být double nebo bullseye.</>
-              : <>Hráč začíná na 501 a musí přesně sejít na 0<br />jakoukoliv šipkou. Bust jen při přestřelení.</>}
+              ? <>Hráč začíná na {startScore} a musí přesně sejít na 0,<br />poslední šipka musí být double nebo bullseye.</>
+              : <>Hráč začíná na {startScore} a musí přesně sejít na 0<br />jakoukoliv šipkou. Bust jen při přestřelení.</>}
           </p>
         </div>
       </div>
@@ -485,7 +509,7 @@ export default function DartsScorer() {
         </button>
         <div className="flex items-center gap-1.5">
           <Target className="w-4 h-4 text-amber-400" strokeWidth={2.5} />
-          <span className="text-amber-400 text-sm font-bold tracking-widest" style={fDisp}>501</span>
+          <span className="text-amber-400 text-sm font-bold tracking-widest" style={fDisp}>{startScore}</span>
           {gameMode === 'simple' && (
             <span className="text-stone-500 text-[10px] uppercase tracking-widest ml-1">easy</span>
           )}
